@@ -104,6 +104,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SizedBox(height: 16),
 
                 // Password Field
+                // Password Field
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
@@ -128,9 +129,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     if (value.length < 6) {
                       return 'Password must be at least 6 characters';
                     }
+                    if (value.length > 72) {
+                      return 'Password cannot be longer than 72 characters';
+                    }
                     return null;
                   },
                 ),
+
                 const SizedBox(height: 24),
 
                 // Login Button

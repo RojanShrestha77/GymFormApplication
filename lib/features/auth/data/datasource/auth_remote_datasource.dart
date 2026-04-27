@@ -32,10 +32,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
 
       if (response.statusCode == 200) {
+        // Backend returns: {"access_token": "...", "token_type": "bearer"}
         final token = response.data['access_token'];
         await storage.write(key: 'auth_token', value: token);
 
-        return UserModel.fromJson(response.data['user']);
+        // Create a user entity from email (backend doesn't return user object)
+        return UserModel(
+          id: email, // Use email as ID for now
+          email: email,
+          name: null,
+        );
       } else {
         throw Exception('Login failed');
       }
@@ -53,18 +59,20 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       final response = await apiClient.post(
         ApiEndpoints.register,
-        data: {
-          'email': email,
-          'password': password,
-          if (name != null) 'name': name,
-        },
+        data: {'email': email, 'password': password},
       );
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
+      if (response.statusCode == 200) {
+        // Backend returns: {"access_token": "...", "token_type": "bearer"}
         final token = response.data['access_token'];
         await storage.write(key: 'auth_token', value: token);
 
-        return UserModel.fromJson(response.data['user']);
+        // Create a user entity from email (backend doesn't return user object)
+        return UserModel(
+          id: email, // Use email as ID for now
+          email: email,
+          name: name,
+        );
       } else {
         throw Exception('Registration failed');
       }
