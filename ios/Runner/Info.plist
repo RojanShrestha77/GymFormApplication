@@ -43,6 +43,9 @@
 					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
+					<key>NSCameraUsageDescription</key>
+                    <string>We need camera access to analyze your exercise form</string>
+
 				</dict>
 			</array>
 		</dict>
