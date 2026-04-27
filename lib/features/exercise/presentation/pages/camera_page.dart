@@ -1,5 +1,10 @@
+import 'dart:async';
+
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gymform_app/core/services/camera_service.dart';
+import 'package:gymform_app/core/services/pose_detection_service.dart';
 import 'package:gymform_app/features/exercise/presentation/pages/result_page.dart';
 import 'package:gymform_app/features/exercise/presentation/state/exercise_state.dart';
 import 'package:gymform_app/features/exercise/presentation/view_model/exercise_view_model.dart';
@@ -12,28 +17,76 @@ class CameraPage extends ConsumerStatefulWidget {
 }
 
 class _CameraPageState extends ConsumerState<CameraPage> {
+  final CameraService _cameraService = CameraService();
+  final PoseDetectionService _poseDetectionService = PoseDetectionService();
+
   bool _isSessionActive = false;
+  bool _isProcessing = false;
+  Timer? _predictionTimer;
 
   @override
   void initState() {
     super.initState();
-    // TODO: Initialize camera
+    _initializeCamera();
+  }
+
+  Future<void> _initializeCamera() async {
+    try {
+      await _cameraService.intialize();
+      if (mounted) setState(() {});
+
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Camera error: $e'), backgroundColor: Colors.red,),
+
+        );
+      }
+    }
   }
 
   void _startSession() {
     ref.read(exerciseViewModelProvider.notifier).startSession();
     setState(() => _isSessionActive = true);
+    _startPoseDetection();
   }
 
   void _endSession() {
+    _stopPoseDetection();
     ref.read(exerciseViewModelProvider.notifier).endSession();
     setState(() => _isSessionActive = false);
   }
 
-  void _simulatePrediction() {
-    // TODO: Replace with actual landmark data from camera
-    final dummyLandmarks = List.generate(135, (index) => 0.5);
-    ref.read(exerciseViewModelProvider.notifier).predictForm(dummyLandmarks);
+  void _startPoseDetection() {
+    _cameraService.startImageStream((CameraImage image) async {
+      if (_isProcessing) return;
+      _isProcessing = true;
+
+      final landmarks = await _poseDetectionService.detectPose(image);
+
+      if(landmarks != null && landmarks.length == 135) {
+        // Send Prediction every 2 seconds to avoid overwhelming the API
+        _predictionTimer?.cancel();
+        _predictionTimer = Timer(const Duration(seconds: 2), () {
+          ref.read(exerciseViewModelProvider.notifier).predictForm(landmarks);
+        });
+      }
+
+      _isProcessing = false;
+    });
+  }
+
+  void _stopPoseDetection() {
+    _predictionTimer?.cancel();
+    _cameraService.stopImageStream();
+  }
+
+  @override
+  void dispose() {
+    _predictionTimer?.cancel();
+    _cameraService.dispose();
+    _poseDetectionService.dispose();
+    super.dispose();
   }
 
   @override
@@ -61,17 +114,15 @@ class _CameraPageState extends ConsumerState<CameraPage> {
       ),
       body: Column(
         children: [
-          // Camera Preview Placeholder
+          // Camera Preview 
           Expanded(
             flex: 3,
-            child: Container(
+            child: _cameraService.isInitialized 
+            ? CameraPreview(_cameraService.Controller!)
+            : Container(
               color: Colors.black,
               child: const Center(
-                child: Text(
-                  'Camera Preview\n(Coming Soon)',
-                  style: TextStyle(color: Colors.white, fontSize: 18),
-                  textAlign: TextAlign.center,
-                ),
+                child: CircularProgressIndicator(color: Colors.white),
               ),
             ),
           ),
@@ -149,14 +200,7 @@ class _CameraPageState extends ConsumerState<CameraPage> {
           ),
 
           // Test Button (Remove in production)
-          if (_isSessionActive)
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: ElevatedButton(
-                onPressed: _simulatePrediction,
-                child: const Text('Simulate Rep (Test)'),
-              ),
-            ),
+            
         ],
       ),
     );
